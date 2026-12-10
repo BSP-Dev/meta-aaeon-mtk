@@ -1,4 +1,4 @@
-# /etc/network/interfaces for PICO-M700
+# /etc/network/interfaces for AAEON PICO
 auto lo
 iface lo inet loopback
 

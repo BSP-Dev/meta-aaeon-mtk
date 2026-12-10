@@ -1,0 +1,5 @@
+Run this command to build the PICO-M510 customer image.
+
+    bitbake rity-bringup-image
+
+Choose hdmi-dp or lvds-edp with PICO_M510_DISPLAY in conf/local.conf.

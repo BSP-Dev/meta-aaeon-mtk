@@ -84,14 +84,21 @@ SRC_URI:append:pico-m700 = " file://0001-arm64-dts-mediatek-add-AAEON-PICO8390.p
     file://0004-arm64-dts-mediatek-enable-PICO-M700-DisplayPort.patch \
     file://0006-arm64-dts-mediatek-enable-PICO-M700-CN8.patch \
     file://0007-arm64-dts-mediatek-enable-PICO-M700-CN71.patch \
-    file://0008-arm64-dts-mediatek-enable-PICO-M700-CN12-power.patch \
-    file://pico8390.cfg"
+    file://0008-arm64-dts-mediatek-enable-PICO-M700-CN12-power.patch"
 
 SRC_URI:append:pico-m700 = " file://0010-arm64-dts-mediatek-enable-PICO-M700-CN23-RS485.patch \
     file://0011-arm64-dts-mediatek-configure-PICO-M700-power-key.patch \
     file://0012-arm64-dts-mediatek-enable-PICO-M700-RTC.patch \
     file://0013-arm64-dts-mediatek-enable-PICO-M700-audio.patch \
-    file://0014-drm-bridge-add-PICO-M700-IT6122.patch \
     file://0015-arm64-dts-mediatek-add-PICO-M700-LVDS.patch \
-    file://0016-drm-mediatek-handle-eDP-EDID-AUX-replies.patch \
     file://0017-arm64-dts-mediatek-add-PICO-M700-eDP.patch"
+
+# PICO-M510 board support
+FILESEXTRAPATHS:prepend:pico-m510 := "${THISDIR}/files/pico-m510:${THISDIR}/files/pico-m700:"
+
+SRC_URI:append:pico-m510 = " file://0001-arm64-dts-mediatek-add-PICO-M510.patch"
+
+# Both PICO machines use the same bridge, panel and DP AUX drivers.
+SRC_URI:append:aaeon-pico = " file://pico.cfg \
+    file://0014-drm-bridge-add-PICO-M700-IT6122.patch \
+    file://0016-drm-mediatek-handle-eDP-EDID-AUX-replies.patch"

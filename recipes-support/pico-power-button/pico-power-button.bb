@@ -1,4 +1,4 @@
-SUMMARY = "Shut down PICO-M700 from its PMIC power button"
+SUMMARY = "Shut down the AAEON PICO from its PMIC power button"
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
@@ -8,7 +8,7 @@ SRC_URI = "file://pico-power-button.c \
 S = "${WORKDIR}"
 
 PACKAGE_ARCH = "${MACHINE_ARCH}"
-COMPATIBLE_MACHINE = "^pico-m700$"
+COMPATIBLE_MACHINE = "^aaeon-pico$"
 RDEPENDS:${PN} = "sysvinit"
 
 inherit features_check update-rc.d

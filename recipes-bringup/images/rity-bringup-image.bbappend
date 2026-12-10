@@ -1,7 +1,8 @@
 DESCRIPTION:pico-m700 = "PICO-M700 Customer Image"
+DESCRIPTION:pico-m510 = "PICO-M510 Customer Image"
 
-IMAGE_INSTALL:remove:pico-m700 = "packagegroup-rity-debug"
-IMAGE_INSTALL:append:pico-m700 = " \
+IMAGE_INSTALL:remove:aaeon-pico = "packagegroup-rity-debug"
+IMAGE_INSTALL:append:aaeon-pico = " \
     pico-eeprom-mac \
     kernel-module-option \
     kernel-module-qmi-wwan \
@@ -9,4 +10,4 @@ IMAGE_INSTALL:append:pico-m700 = " \
     os-release \
     ${@bb.utils.contains('DISTRO_FEATURES', 'sysvinit', 'pico-power-button', '', d)} \
 "
-IMAGE_FEATURES:append:pico-m700 = " weston"
+IMAGE_FEATURES:append:aaeon-pico = " weston"

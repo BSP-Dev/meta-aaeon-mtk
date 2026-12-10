@@ -133,12 +133,46 @@ Set `PICO_M700_DISPLAY` in `conf/local.conf` before building. The build uses the
 
 The LVDS profile includes the reference panel's timing. The eDP profile reads timing from EDID. For a custom device tree in your own layer, set `PICO_M700_DTB` to the compiled DTB filename under `mediatek/`.
 
+For example, add this line to `build-pico-m700/conf/local.conf` for the eDP image.
+
+```bitbake
+PICO_M700_DISPLAY = "edp"
+```
+
+Build from `build-pico-m700`, then put the board in Download Mode and flash the image.
+
 ```sh
 bitbake rity-bringup-image
 genio-flash -P tmp/deploy/images/pico-m700 -i rity-bringup-image
 ```
 
-Enter Download Mode before running `genio-flash`. Configure your product's login credentials in your own Yocto layer before deploying the image. When building several display profiles, use separate build directories to keep their images distinct.
+Configure your product's login credentials in your own Yocto layer before deploying the image. When building several display profiles, use separate build directories to keep their images distinct.
+
+## PICO-M510
+
+Sync the PICO release manifest as shown above, then run these commands from
+the checkout root to build the MT8370 image.
+
+```sh
+export TEMPLATECONF="$PWD/src/meta-aaeon-mtk/conf/templates/pico-m510"
+source src/poky/oe-init-build-env build-pico-m510
+bitbake rity-bringup-image
+```
+
+The template defaults to `PICO_M510_DISPLAY = "hdmi-dp"`. To build the LVDS
+and eDP profile, set `PICO_M510_DISPLAY = "lvds-edp"` in that build directory's
+`conf/local.conf` before building. Use separate build directories to keep the
+images for each profile. Hardware validation of both PICO-M510 profiles is
+pending.
+
+Enter Download Mode before flashing.
+
+```sh
+genio-flash -P tmp/deploy/images/pico-m510 -i rity-bringup-image
+```
+
+Configure your product's login credentials in your own Yocto layer before
+deploying the image.
 
 ## Documentations:
 

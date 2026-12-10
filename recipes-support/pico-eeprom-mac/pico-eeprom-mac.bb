@@ -4,7 +4,7 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda
 
 SRC_URI = "file://pico-eeprom-mac"
 PACKAGE_ARCH = "${MACHINE_ARCH}"
-COMPATIBLE_MACHINE = "^pico-m700$"
+COMPATIBLE_MACHINE = "^aaeon-pico$"
 RDEPENDS:${PN} = "i2c-tools iproute2-ip"
 
 inherit update-rc.d
