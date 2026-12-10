@@ -1,0 +1,449 @@
+Subject: [PATCH] drm: bridge: add IT6122 support for PICO-M700
+
+Use the Android PICO register sequence for four DSI lanes and dual-link
+LVDS. Turn the bridge on after the MediaTek DSI host starts sending
+video, and use the regular DRM bridge chain to attach the panel.
+
+Upstream-Status: Inappropriate [PICO-specific register sequence]
+---
+diff --git a/Documentation/devicetree/bindings/display/bridge/ite,it6122.yaml b/Documentation/devicetree/bindings/display/bridge/ite,it6122.yaml
+new file mode 100644
+index 0000000..075111d
+--- /dev/null
++++ b/Documentation/devicetree/bindings/display/bridge/ite,it6122.yaml
+@@ -0,0 +1,62 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/display/bridge/ite,it6122.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: ITE IT6122 MIPI DSI to dual-link LVDS bridge
++
++maintainers:
++  - Huijuan Xie <huijuan.xie@mediatek.com>
++
++properties:
++  compatible:
++    const: ite,it6122
++
++  reg:
++    maxItems: 1
++
++  reset-gpios:
++    maxItems: 1
++    description: Active-low SYSRSTN input.
++
++  power-supply:
++    description: Supply enabled while probing and operating the bridge.
++
++  ports:
++    $ref: /schemas/graph.yaml#/properties/ports
++    properties:
++      port@0:
++        $ref: /schemas/graph.yaml#/$defs/port-base
++        unevaluatedProperties: false
++        description: Four-lane MIPI DSI input.
++        properties:
++          endpoint:
++            $ref: /schemas/media/video-interfaces.yaml#
++            unevaluatedProperties: false
++            properties:
++              data-lanes:
++                items:
++                  - const: 1
++                  - const: 2
++                  - const: 3
++                  - const: 4
++            required:
++              - data-lanes
++
++      port@1:
++        $ref: /schemas/graph.yaml#/properties/port
++        description: LVDS output to one dual-link panel.
++
++    required:
++      - port@0
++      - port@1
++
++required:
++  - compatible
++  - reg
++  - reset-gpios
++  - power-supply
++  - ports
++
++additionalProperties: false
+diff --git a/drivers/gpu/drm/bridge/Kconfig b/drivers/gpu/drm/bridge/Kconfig
+index 5a4d574..71fda6a 100644
+--- a/drivers/gpu/drm/bridge/Kconfig
++++ b/drivers/gpu/drm/bridge/Kconfig
+@@ -73,6 +73,17 @@ config DRM_FSL_LDB
+ 	help
+ 	  Support for i.MX8MP DPI-to-LVDS on-SoC encoder.
+ 
++config DRM_ITE_IT6122
++	tristate "ITE IT6122 DSI to dual-link LVDS bridge"
++	depends on OF && I2C
++	select DRM_KMS_HELPER
++	select DRM_MIPI_DSI
++	select DRM_PANEL_BRIDGE
++	select REGMAP_I2C
++	help
++	  Support the four-lane DSI to dual-link LVDS configuration of the
++	  ITE IT6122 bridge used on AAEON PICO-M700.
++
+ config DRM_ITE_IT6505
+ 	tristate "ITE IT6505 DisplayPort bridge"
+ 	depends on OF
+diff --git a/drivers/gpu/drm/bridge/Makefile b/drivers/gpu/drm/bridge/Makefile
+index 2b892b7..0647719 100644
+--- a/drivers/gpu/drm/bridge/Makefile
++++ b/drivers/gpu/drm/bridge/Makefile
+@@ -4,6 +4,7 @@ obj-$(CONFIG_DRM_CHRONTEL_CH7033) += chrontel-ch7033.o
+ obj-$(CONFIG_DRM_CROS_EC_ANX7688) += cros-ec-anx7688.o
+ obj-$(CONFIG_DRM_DISPLAY_CONNECTOR) += display-connector.o
+ obj-$(CONFIG_DRM_FSL_LDB) += fsl-ldb.o
++obj-$(CONFIG_DRM_ITE_IT6122) += ite-it6122.o
+ obj-$(CONFIG_DRM_ITE_IT6505) += ite-it6505.o
+ obj-$(CONFIG_DRM_LONTIUM_LT8912B) += lontium-lt8912b.o
+ obj-$(CONFIG_DRM_LONTIUM_LT9211) += lontium-lt9211.o
+diff --git a/drivers/gpu/drm/bridge/ite-it6122.c b/drivers/gpu/drm/bridge/ite-it6122.c
+new file mode 100644
+index 0000000..f436152
+--- /dev/null
++++ b/drivers/gpu/drm/bridge/ite-it6122.c
+@@ -0,0 +1,333 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * ITE IT6122 DSI to dual-link LVDS bridge.
++ *
++ * The register sequence is derived from the MediaTek reference driver
++ * (Copyright 2023 MediaTek Inc., Huijuan Xie <huijuan.xie@mediatek.com>)
++ * as configured for the AAEON PICO-M700 Android LVDS panel.
++ */
++
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/of_graph.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++
++#include <drm/drm_atomic_helper.h>
++#include <drm/drm_bridge.h>
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_of.h>
++
++struct it6122 {
++	struct drm_bridge bridge;
++	struct drm_bridge *panel_bridge;
++	struct device *dev;
++	struct regmap *regmap;
++	struct regulator *supply;
++	struct gpio_desc *reset;
++	bool enabled;
++};
++
++/* Four DSI lanes, RGB888 and dual-link LVDS for the Innolux panel. */
++static const struct reg_sequence it6122_init_sequence[] = {
++	{ 0x11, 0x03 },
++	{ 0x05, 0x17 },
++	{ 0xc0, 0x01 },
++	{ 0x05, 0x1f },
++	{ 0x05, 0x10 },
++	{ 0xc0, 0x00 },
++	{ 0xc0, 0x01 },
++	{ 0xc5, 0xc0 },
++	{ 0xc6, 0x20 },
++	{ 0xc7, 0x20 },
++	{ 0xcb, 0x39 }, /* Dual-link LVDS */
++	{ 0xc9, 0x00 },
++	{ 0xc3, 0xe6 },
++	{ 0xf5, 0x41 },
++	{ 0xd8, 0x10 },
++	{ 0xda, 0x80 },
++	{ 0x09, 0xff },
++	{ 0x0a, 0xff },
++	{ 0x0b, 0xff },
++	{ 0xf8, 0x03 },
++	{ 0x0d, 0x00 },
++	{ 0x0c, 0x03 },
++	{ 0x11, 0x03 },
++	{ 0x12, 0x01 },
++	{ 0x18, 0xc3 },
++	{ 0x19, 0x03 },
++	{ 0x20, 0x03 },
++	{ 0x44, 0x30 },
++	{ 0x4b, 0x01 },
++	{ 0x4c, 0x04 },
++	{ 0x4e, 0x00 },
++	{ 0x4f, 0x01 },
++	{ 0x27, 0x3e },
++	{ 0x70, 0x01 },
++	{ 0x72, 0x07 },
++	{ 0x73, 0x04 },
++	{ 0x80, 0x03 },
++	{ 0x84, 0xff },
++	{ 0x85, 0x00 },
++	{ 0xa1, 0x00 },
++	{ 0xa2, 0x00 },
++	{ 0xa3, 0x28 },
++	{ 0xa5, 0x02 },
++	{ 0xa0, 0x01 },
++	{ 0x92, 0x1e },
++	{ 0x80, 0x02 },
++	{ 0x70, 0x01 },
++	{ 0x05, 0x14 },
++	{ 0xc0, 0x03 },
++	{ 0xc5, 0xc0 },
++	{ 0x05, 0x00 },
++	{ 0x91, 0xfb },
++	{ 0x31, 0x00 },
++	{ 0x33, 0x3f },
++	{ 0x35, 0x3f },
++	{ 0x37, 0x00 },
++	{ 0x39, 0x00 },
++	{ 0x3a, 0x00 },
++	{ 0x3c, 0x7f },
++	{ 0x3e, 0x7f },
++	{ 0x41, 0x00 },
++	{ 0x43, 0x00 },
++	{ 0xb0, 0x00 },
++	{ 0xd0, 0x00 },
++	{ 0x06, 0x11, 100000 },
++	{ 0x05, 0x10 },
++	{ 0x05, 0x00 },
++	{ 0xc6, 0x00 },
++	{ 0xc7, 0x00 },
++};
++
++static const struct reg_sequence it6122_standby_sequence[] = {
++	{ 0x05, 0x10 },
++	{ 0x11, 0x07 },
++};
++
++static const struct regmap_config it6122_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 8,
++	.max_register = 0xff,
++};
++
++static int it6122_power_on(struct it6122 *it)
++{
++	int ret;
++
++	ret = regulator_enable(it->supply);
++	if (ret)
++		return ret;
++
++	gpiod_set_value_cansleep(it->reset, 1);
++	msleep(20);
++	gpiod_set_value_cansleep(it->reset, 0);
++	msleep(20);
++
++	return 0;
++}
++
++static void it6122_power_off(struct it6122 *it)
++{
++	gpiod_set_value_cansleep(it->reset, 1);
++	regulator_disable(it->supply);
++}
++
++static int it6122_check_id(struct it6122 *it, struct i2c_client *client)
++{
++	u8 id_register = 0x00;
++	u8 id;
++	int ret;
++
++	ret = it6122_power_on(it);
++	if (ret)
++		return ret;
++
++	/* The reference driver uses separate transfers for the register read. */
++	ret = i2c_master_send(client, &id_register, 1);
++	if (ret == 1)
++		ret = i2c_master_recv(client, &id, 1);
++
++	it6122_power_off(it);
++
++	if (ret < 0)
++		return ret;
++	if (ret != 1)
++		return -EIO;
++	if (id != 0x54)
++		return -ENODEV;
++
++	return 0;
++}
++
++static void it6122_disable(void *data)
++{
++	struct it6122 *it = data;
++	int ret;
++
++	if (!it->enabled)
++		return;
++
++	ret = regmap_multi_reg_write(it->regmap, it6122_standby_sequence,
++				     ARRAY_SIZE(it6122_standby_sequence));
++	if (ret)
++		dev_err(it->dev, "failed to enter standby: %d\n", ret);
++
++	usleep_range(10000, 11000);
++	it6122_power_off(it);
++	it->enabled = false;
++}
++
++static int it6122_bridge_attach(struct drm_bridge *bridge,
++			       enum drm_bridge_attach_flags flags)
++{
++	struct it6122 *it = container_of(bridge, struct it6122, bridge);
++
++	return drm_bridge_attach(bridge->encoder, it->panel_bridge, bridge, flags);
++}
++
++static void it6122_bridge_enable(struct drm_bridge *bridge,
++				struct drm_bridge_state *old_state)
++{
++	struct it6122 *it = container_of(bridge, struct it6122, bridge);
++	int ret;
++
++	if (it->enabled)
++		return;
++
++	ret = it6122_power_on(it);
++	if (ret) {
++		dev_err(it->dev, "failed to power on: %d\n", ret);
++		return;
++	}
++
++	/* The DSI host must be transmitting video before configuring the bridge. */
++	ret = regmap_multi_reg_write(it->regmap, it6122_init_sequence,
++				     ARRAY_SIZE(it6122_init_sequence));
++	if (ret) {
++		dev_err(it->dev, "failed to configure dual-link LVDS: %d\n", ret);
++		it6122_power_off(it);
++		return;
++	}
++
++	msleep(130);
++	it->enabled = true;
++}
++
++static void it6122_bridge_disable(struct drm_bridge *bridge,
++				 struct drm_bridge_state *old_state)
++{
++	it6122_disable(container_of(bridge, struct it6122, bridge));
++}
++
++static const struct drm_bridge_funcs it6122_bridge_funcs = {
++	.attach = it6122_bridge_attach,
++	.atomic_enable = it6122_bridge_enable,
++	.atomic_disable = it6122_bridge_disable,
++	.atomic_reset = drm_atomic_helper_bridge_reset,
++	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
++	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
++};
++
++static int it6122_probe(struct i2c_client *client)
++{
++	const struct mipi_dsi_device_info info = { .type = "it6122", .channel = 0 };
++	struct device *dev = &client->dev;
++	struct device_node *endpoint, *host_node;
++	struct mipi_dsi_device *dsi;
++	struct mipi_dsi_host *host;
++	struct it6122 *it;
++	int lanes, ret;
++
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C))
++		return -EOPNOTSUPP;
++
++	endpoint = of_graph_get_endpoint_by_regs(dev->of_node, 0, 0);
++	if (!endpoint)
++		return dev_err_probe(dev, -EINVAL, "missing DSI input endpoint\n");
++
++	lanes = drm_of_get_data_lanes_count(endpoint, 4, 4);
++	host_node = of_graph_get_remote_port_parent(endpoint);
++	of_node_put(endpoint);
++	if (lanes < 0 || !host_node) {
++		of_node_put(host_node);
++		return dev_err_probe(dev, -EINVAL, "expected a four-lane DSI input\n");
++	}
++
++	host = of_find_mipi_dsi_host_by_node(host_node);
++	of_node_put(host_node);
++	if (!host)
++		return -EPROBE_DEFER;
++
++	it = devm_kzalloc(dev, sizeof(*it), GFP_KERNEL);
++	if (!it)
++		return -ENOMEM;
++
++	it->dev = dev;
++	it->panel_bridge = devm_drm_of_get_bridge(dev, dev->of_node, 1, 0);
++	if (IS_ERR(it->panel_bridge))
++		return dev_err_probe(dev, PTR_ERR(it->panel_bridge), "failed to get LVDS panel\n");
++
++	it->supply = devm_regulator_get(dev, "power");
++	if (IS_ERR(it->supply))
++		return dev_err_probe(dev, PTR_ERR(it->supply), "failed to get power supply\n");
++
++	it->reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(it->reset))
++		return dev_err_probe(dev, PTR_ERR(it->reset), "failed to get reset GPIO\n");
++
++	it->regmap = devm_regmap_init_i2c(client, &it6122_regmap_config);
++	if (IS_ERR(it->regmap))
++		return dev_err_probe(dev, PTR_ERR(it->regmap), "failed to initialize register map\n");
++
++	ret = it6122_check_id(it, client);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to identify IT6122\n");
++
++	it->bridge.funcs = &it6122_bridge_funcs;
++	it->bridge.of_node = dev->of_node;
++	it->bridge.type = DRM_MODE_CONNECTOR_LVDS;
++	ret = devm_drm_bridge_add(dev, &it->bridge);
++	if (ret)
++		return ret;
++
++	ret = devm_add_action_or_reset(dev, it6122_disable, it);
++	if (ret)
++		return ret;
++
++	dsi = devm_mipi_dsi_device_register_full(dev, host, &info);
++	if (IS_ERR(dsi))
++		return dev_err_probe(dev, PTR_ERR(dsi), "failed to register DSI peripheral\n");
++
++	dsi->lanes = lanes;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_SYNC_PULSE |
++			  MIPI_DSI_MODE_LPM;
++	ret = devm_mipi_dsi_attach(dev, dsi);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to attach DSI peripheral\n");
++
++	return 0;
++}
++
++static const struct of_device_id it6122_of_match[] = {
++	{ .compatible = "ite,it6122" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, it6122_of_match);
++
++static struct i2c_driver it6122_driver = {
++	.probe = it6122_probe,
++	.driver = {
++		.name = "it6122",
++		.of_match_table = it6122_of_match,
++	},
++};
++module_i2c_driver(it6122_driver);
++
++MODULE_DESCRIPTION("ITE IT6122 DSI to dual-link LVDS bridge");
++MODULE_LICENSE("GPL");

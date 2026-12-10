@@ -1,0 +1,217 @@
+Subject: [PATCH] arm64: dts: mediatek: add AAEON PICO8390
+
+Describe the 8 GiB PICO8390 with UART0, PMIC and eMMC for board bring-up.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+diff --git a/arch/arm64/boot/dts/mediatek/Makefile b/arch/arm64/boot/dts/mediatek/Makefile
+--- a/arch/arm64/boot/dts/mediatek/Makefile
++++ b/arch/arm64/boot/dts/mediatek/Makefile
+@@ -58,6 +58,7 @@
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8367-genio-360p-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8370-genio-510-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8395-genio-1200-evk.dtb
++dtb-$(CONFIG_ARCH_MEDIATEK) += mt8390-aaeon-pico.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8390-genio-700-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8391-genio-720-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8516-pumpkin.dtb
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -0,0 +1,195 @@
++// SPDX-License-Identifier: (GPL-2.0 OR MIT)
++/*
++ * AAEON PICO8390 UART and eMMC bring-up.
++ * UART, eMMC and secure-memory configuration derived from the
++ * MediaTek Genio 700 EVK reference device tree.
++ */
++/dts-v1/;
++
++#include "mt8188.dtsi"
++#include "mt6359.dtsi"
++
++/ {
++	model = "AAEON PICO8390";
++	compatible = "aaeon,pico8390", "mediatek,mt8390", "mediatek,mt8188";
++
++	aliases {
++		serial0 = &uart0;
++		mmc0 = &mmc0;
++	};
++
++	chosen {
++		stdout-path = "serial0:921600n8";
++	};
++
++	firmware {
++		optee {
++			compatible = "linaro,optee-tz";
++			method = "smc";
++		};
++	};
++
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0 0x40000000 0x2 0x00000000>;
++	};
++
++	reserved-memory {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		optee@43200000 {
++			no-map;
++			reg = <0 0x43200000 0 0x00c00000>;
++		};
++
++		secmon@54600000 {
++			no-map;
++			reg = <0 0x54600000 0 0x00200000>;
++		};
++	};
++};
++
++&mmc0 {
++	status = "okay";
++	pinctrl-names = "default", "state_uhs";
++	pinctrl-0 = <&mmc0_default_pins>;
++	pinctrl-1 = <&mmc0_uhs_pins>;
++	bus-width = <8>;
++	max-frequency = <200000000>;
++	cap-mmc-highspeed;
++	mmc-hs200-1_8v;
++	mmc-hs400-1_8v;
++	supports-cqe;
++	cap-mmc-hw-reset;
++	no-sdio;
++	no-sd;
++	hs400-ds-delay = <0x1481b>;
++	vmmc-supply = <&mt6359_vemc_1_ldo_reg>;
++	vqmmc-supply = <&mt6359_vufs_ldo_reg>;
++	non-removable;
++};
++
++&mt6359_vbbck_ldo_reg {
++	regulator-always-on;
++};
++
++&mt6359_vcore_buck_reg {
++	regulator-always-on;
++};
++
++&mt6359_vgpu11_buck_reg {
++	regulator-always-on;
++};
++
++/* Match the PICO8390 Android board's modem and SRAM supply constraints. */
++&mt6359_vmodem_buck_reg {
++	regulator-always-on;
++};
++
++&mt6359_vsram_md_ldo_reg {
++	regulator-always-on;
++};
++
++/* Keep the same VPU and RF12 constraints as the Genio 700 EVK. */
++&mt6359_vpu_buck_reg {
++	regulator-always-on;
++};
++
++&mt6359_vrf12_ldo_reg {
++	regulator-always-on;
++};
++
++&mt6359_vufs_ldo_reg {
++	regulator-always-on;
++};
++
++&pmic {
++	interrupt-parent = <&pio>;
++	interrupts = <222 IRQ_TYPE_LEVEL_HIGH>;
++};
++
++&pio {
++	mmc0_default_pins: mmc0-default-pins {
++		pins-clk {
++			pinmux = <PINMUX_GPIO157__FUNC_B1_MSDC0_CLK>;
++			drive-strength = <MTK_DRIVE_6mA>;
++			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
++		};
++
++		pins-cmd-dat {
++			pinmux = <PINMUX_GPIO161__FUNC_B1_MSDC0_DAT0>,
++				 <PINMUX_GPIO160__FUNC_B1_MSDC0_DAT1>,
++				 <PINMUX_GPIO159__FUNC_B1_MSDC0_DAT2>,
++				 <PINMUX_GPIO158__FUNC_B1_MSDC0_DAT3>,
++				 <PINMUX_GPIO154__FUNC_B1_MSDC0_DAT4>,
++				 <PINMUX_GPIO153__FUNC_B1_MSDC0_DAT5>,
++				 <PINMUX_GPIO152__FUNC_B1_MSDC0_DAT6>,
++				 <PINMUX_GPIO151__FUNC_B1_MSDC0_DAT7>,
++				 <PINMUX_GPIO156__FUNC_B1_MSDC0_CMD>;
++			input-enable;
++			drive-strength = <MTK_DRIVE_6mA>;
++			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
++		};
++
++		pins-rst {
++			pinmux = <PINMUX_GPIO155__FUNC_O_MSDC0_RSTB>;
++			drive-strength = <MTK_DRIVE_6mA>;
++			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
++		};
++	};
++
++	mmc0_uhs_pins: mmc0-uhs-pins {
++		pins-clk {
++			pinmux = <PINMUX_GPIO157__FUNC_B1_MSDC0_CLK>;
++			drive-strength = <MTK_DRIVE_8mA>;
++			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
++		};
++
++		pins-cmd-dat {
++			pinmux = <PINMUX_GPIO161__FUNC_B1_MSDC0_DAT0>,
++				 <PINMUX_GPIO160__FUNC_B1_MSDC0_DAT1>,
++				 <PINMUX_GPIO159__FUNC_B1_MSDC0_DAT2>,
++				 <PINMUX_GPIO158__FUNC_B1_MSDC0_DAT3>,
++				 <PINMUX_GPIO154__FUNC_B1_MSDC0_DAT4>,
++				 <PINMUX_GPIO153__FUNC_B1_MSDC0_DAT5>,
++				 <PINMUX_GPIO152__FUNC_B1_MSDC0_DAT6>,
++				 <PINMUX_GPIO151__FUNC_B1_MSDC0_DAT7>,
++				 <PINMUX_GPIO156__FUNC_B1_MSDC0_CMD>;
++			input-enable;
++			drive-strength = <MTK_DRIVE_8mA>;
++			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
++		};
++
++		pins-ds {
++			pinmux = <PINMUX_GPIO162__FUNC_B0_MSDC0_DSL>;
++			drive-strength = <MTK_DRIVE_8mA>;
++			bias-pull-down = <MTK_PUPD_SET_R1R0_10>;
++		};
++
++		pins-rst {
++			pinmux = <PINMUX_GPIO155__FUNC_O_MSDC0_RSTB>;
++			drive-strength = <MTK_DRIVE_8mA>;
++			bias-pull-up = <MTK_PUPD_SET_R1R0_01>;
++		};
++	};
++
++	uart0_pins: uart0-pins {
++		pins {
++			pinmux = <PINMUX_GPIO31__FUNC_O_UTXD0>,
++				 <PINMUX_GPIO32__FUNC_I1_URXD0>;
++			bias-pull-up;
++		};
++	};
++};
++
++&uart0 {
++	pinctrl-0 = <&uart0_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++};
++
++&watchdog {
++	/delete-property/ mediatek,disable-extrst;
++};

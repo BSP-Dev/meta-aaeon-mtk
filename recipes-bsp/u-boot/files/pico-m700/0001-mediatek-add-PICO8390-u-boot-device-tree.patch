@@ -1,0 +1,185 @@
+Subject: [PATCH] mediatek: add PICO8390 U-Boot device tree
+
+Reuse the MT8390 eMMC configuration, select the PICO device tree and disable EVK board identification and peripheral probing. Guard the EVK panel helper behind VIDEO_MEDIATEK so the headless configuration can build. This patch is applied only to the PICO machine.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
+--- a/arch/arm/dts/Makefile
++++ b/arch/arm/dts/Makefile
+@@ -1244,6 +1244,7 @@
+ 	genio-360-evk.dtb \
+ 	genio-510-evk.dtb \
+ 	genio-700-evk.dtb \
++	pico8390.dtb \
+ 	genio-720-evk.dtb \
+ 	genio-720-evk-ufs.dtb \
+ 	genio-720-evk-ufs-qspi.dtb \
+diff --git a/arch/arm/dts/pico8390.dts b/arch/arm/dts/pico8390.dts
+new file mode 100644
+--- /dev/null
++++ b/arch/arm/dts/pico8390.dts
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: GPL-2.0 OR MIT
++/*
++ * AAEON PICO8390 UART and eMMC bring-up.
++ * eMMC supply and secure-memory settings derived from Genio 700 EVK.
++ */
++/dts-v1/;
++
++#include "mt8188.dtsi"
++#include "mt6359.dtsi"
++
++/ {
++	model = "AAEON PICO8390";
++	compatible = "aaeon,pico8390", "mediatek,mt8390", "mediatek,mt8188";
++
++	aliases {
++		mmc0 = &mmc0;
++	};
++
++	chosen {
++		stdout-path = &uart0;
++	};
++
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0 0x40000000 0x2 0x00000000>;
++	};
++
++	firmware {
++		optee {
++			compatible = "linaro,optee-tz";
++			method = "smc";
++		};
++
++		psci {
++			compatible = "arm,psci-1.0";
++			method = "smc";
++		};
++	};
++
++	reserved-memory {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		optee@43200000 {
++			no-map;
++			reg = <0 0x43200000 0 0x00c00000>;
++		};
++
++		secmon@54600000 {
++			no-map;
++			reg = <0 0x54600000 0 0x00200000>;
++		};
++	};
++
++	reg_1p8v: regulator-1p8v {
++		compatible = "regulator-fixed";
++		regulator-name = "fixed-1.8V";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		regulator-boot-on;
++		regulator-always-on;
++	};
++
++	reg_3p3v: regulator-3p3v {
++		compatible = "regulator-fixed";
++		regulator-name = "fixed-3.3V";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		regulator-boot-on;
++		regulator-always-on;
++	};
++};
++
++&uart0 {
++	status = "okay";
++};
++
++&mmc0 {
++	bus-width = <8>;
++	max-frequency = <200000000>;
++	cap-mmc-highspeed;
++	mmc-hs200-1_8v;
++	mmc-hs400-1_8v;
++	hs400-ds-delay = <0x1481b>;
++	cap-mmc-hw-reset;
++	vmmc-supply = <&reg_3p3v>;
++	vqmmc-supply = <&reg_1p8v>;
++	non-removable;
++	status = "okay";
++};
++
++&watchdog {
++	status = "okay";
++};
+diff --git a/configs/genio_700_evk_defconfig b/configs/genio_700_evk_defconfig
+--- a/configs/genio_700_evk_defconfig
++++ b/configs/genio_700_evk_defconfig
+@@ -10,7 +10,7 @@
+ CONFIG_ENV_SIZE=0x1000
+ CONFIG_ENV_OFFSET=0x0
+ CONFIG_DM_GPIO=y
+-CONFIG_DEFAULT_DEVICE_TREE="genio-700-evk"
++CONFIG_DEFAULT_DEVICE_TREE="pico8390"
+ CONFIG_TARGET_MT8188=y
+ CONFIG_DEBUG_UART_BASE=0x11001100
+ CONFIG_DEBUG_UART_CLOCK=26000000
+@@ -22,9 +22,9 @@
+ CONFIG_FIT_SIGNATURE=y
+ CONFIG_LEGACY_IMAGE_FORMAT=y
+ # CONFIG_ARCH_FIXUP_FDT_MEMORY is not set
+-CONFIG_DEFAULT_FDT_FILE="mt8390-genio-700-evk"
++CONFIG_DEFAULT_FDT_FILE="mt8390-aaeon-pico"
+ # CONFIG_DISPLAY_BOARDINFO is not set
+-CONFIG_BOARD_LATE_INIT=y
++# CONFIG_BOARD_LATE_INIT is not set
+ # CONFIG_CMD_CONSOLE is not set
+ # CONFIG_CMD_BOOTD is not set
+ CONFIG_SYS_BOOTM_LEN=0x5000000
+@@ -108,7 +108,7 @@
+ CONFIG_SYSINFO_SMBIOS=y
+ CONFIG_SYSRESET=y
+ CONFIG_SYSRESET_PSCI=y
+-CONFIG_USB=y
++# CONFIG_USB is not set
+ CONFIG_DM_USB_GADGET=y
+ CONFIG_USB_XHCI_HCD=y
+ CONFIG_USB_XHCI_MTK=y
+@@ -124,7 +124,7 @@
+ CONFIG_USB_GADGET_VENDOR_NUM=0x0e8d
+ CONFIG_USB_GADGET_PRODUCT_NUM=0x201c
+ CONFIG_USB_ETHER=y
+-CONFIG_DM_VIDEO=y
++# CONFIG_DM_VIDEO is not set
+ CONFIG_VIDEO_MEDIATEK=y
+ CONFIG_SPLASH_SCREEN=y
+ CONFIG_SPLASH_SCREEN_ALIGN=y
+diff --git a/board/mediatek/genio-700-evk/mt8390_evk.c b/board/mediatek/genio-700-evk/mt8390_evk.c
+--- a/board/mediatek/genio-700-evk/mt8390_evk.c
++++ b/board/mediatek/genio-700-evk/mt8390_evk.c
+@@ -16,7 +16,9 @@
+ #include <env.h>
+ #include <splash.h>
+ 
++#if IS_ENABLED(CONFIG_VIDEO_MEDIATEK)
+ #include "mtk_panel.h"
++#endif
+ #include "mt8390_evk.h"
+ 
+ #define MT8390_UPDATABLE_IMAGES	5
+@@ -229,6 +231,7 @@
+ 	return 0;
+ }
+ 
++#if IS_ENABLED(CONFIG_VIDEO_MEDIATEK)
+ void panel_get_desc(struct panel_description **panel_desc)
+ {
+ 	int board_id;
+@@ -240,3 +243,4 @@
+ 	else
+ 		panel_get_desc_kd070fhfid015(panel_desc);
+ }
++#endif

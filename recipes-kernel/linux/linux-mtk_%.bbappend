@@ -74,3 +74,24 @@ do_configure:prepend() {
 
     fi
 }
+
+# PICO-M700 board support
+FILESEXTRAPATHS:prepend:pico-m700 := "${THISDIR}/files/pico-m700:"
+
+SRC_URI:append:pico-m700 = " file://0001-arm64-dts-mediatek-add-AAEON-PICO8390.patch \
+    file://0002-arm64-dts-mediatek-enable-PICO-M700-ethernet-usb.patch \
+    file://0003-arm64-dts-mediatek-enable-PICO-M700-HDMI.patch \
+    file://0004-arm64-dts-mediatek-enable-PICO-M700-DisplayPort.patch \
+    file://0006-arm64-dts-mediatek-enable-PICO-M700-CN8.patch \
+    file://0007-arm64-dts-mediatek-enable-PICO-M700-CN71.patch \
+    file://0008-arm64-dts-mediatek-enable-PICO-M700-CN12-power.patch \
+    file://pico8390.cfg"
+
+SRC_URI:append:pico-m700 = " file://0010-arm64-dts-mediatek-enable-PICO-M700-CN23-RS485.patch \
+    file://0011-arm64-dts-mediatek-configure-PICO-M700-power-key.patch \
+    file://0012-arm64-dts-mediatek-enable-PICO-M700-RTC.patch \
+    file://0013-arm64-dts-mediatek-enable-PICO-M700-audio.patch \
+    file://0014-drm-bridge-add-PICO-M700-IT6122.patch \
+    file://0015-arm64-dts-mediatek-add-PICO-M700-LVDS.patch \
+    file://0016-drm-mediatek-handle-eDP-EDID-AUX-replies.patch \
+    file://0017-arm64-dts-mediatek-add-PICO-M700-eDP.patch"
