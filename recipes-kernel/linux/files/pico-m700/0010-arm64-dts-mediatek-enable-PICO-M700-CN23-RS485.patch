@@ -1,0 +1,46 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 CN23 RS-485
+
+Enable UART3 with the Android pinmux for the CN23 RS-485 port. The
+transceiver direction is handled by the board hardware. Retain the
+SoC UART3 DMA channels and expose the port as serial3.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -19,6 +19,7 @@
+ 		serial0 = &uart0;
+ 		serial1 = &uart1;
+ 		serial2 = &uart2;
++		serial3 = &uart3;
+ 		/* Expose the CN8 SPI controller as spi0. */
+ 		spi0 = &spi1;
+ 		mmc0 = &mmc0;
+@@ -482,6 +483,13 @@
+ 			bias-pull-up;
+ 		};
+ 	};
++
++	uart3_pins: uart3-pins {
++		pins {
++			pinmux = <PINMUX_GPIO90__FUNC_O_UTXD3>,
++				 <PINMUX_GPIO91__FUNC_I1_URXD3>;
++		};
++	};
+ };
+ 
+ &ssusb0 {
+@@ -577,6 +585,13 @@
+ 	status = "okay";
+ };
+ 
++&uart3 {
++	/* CN23 uses the board's hardware direction control. */
++	pinctrl-0 = <&uart3_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++};
++
+ &watchdog {
+ 	/delete-property/ mediatek,disable-extrst;
+ };

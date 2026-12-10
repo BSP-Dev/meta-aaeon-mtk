@@ -1,0 +1,36 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 HDMI video
+
+Enable the native HDMI transmitter wired to CN141. Use the MT8188
+DPI1-to-HDMI graph, DDC adapter, pinctrl and PHY defined by the SoC tree.
+The Android HDMI-only board uses the same DPI1-to-HDMI connection.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -81,6 +81,10 @@
+ 	};
+ };
+ 
++&disp_dpi1 {
++	status = "okay";
++};
++
+ &eth {
+ 	phy-mode = "rgmii-rxid";
+ 	phy-handle = <&ethernet_phy0>;
+@@ -103,6 +107,14 @@
+ 	};
+ };
+ 
++&hdmi0 {
++	status = "okay";
++};
++
++&hdmi_phy {
++	status = "okay";
++};
++
+ &i2c6 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&i2c6_pins>;

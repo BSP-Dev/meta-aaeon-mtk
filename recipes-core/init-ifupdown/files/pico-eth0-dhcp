@@ -1,0 +1,40 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+set -eu
+
+pidfile=/var/run/udhcpc.eth0.pid
+client=/sbin/udhcpc
+
+dhcp_daemon() {
+    start-stop-daemon --quiet --pidfile "$pidfile" --exec "$client" --name udhcpc "$@"
+}
+
+case "${1:-}" in
+    start)
+        [ -x "$client" ]
+        ip link set dev eth0 up
+        # start-stop-daemon detaches immediately and records the PID before returning.
+        dhcp_daemon --start --oknodo --background --make-pidfile -- \
+            -f -R -S -i eth0 -p "$pidfile"
+        ;;
+    stop)
+        dhcp_daemon --stop --oknodo
+        # Let udhcpc finish lease cleanup before bringing down the link.
+        retries=20
+        while dhcp_daemon --stop --test; do
+            if [ "$retries" -eq 0 ]; then
+                printf '%s\n' 'eth0 DHCP client did not exit' >&2
+                exit 1
+            fi
+            sleep 0.1
+            retries=$((retries - 1))
+        done
+        rm -f -- "$pidfile"
+        ip addr flush dev eth0
+        ip link set dev eth0 down
+        ;;
+    *)
+        printf 'Usage: %s {start|stop}\n' "$0" >&2
+        exit 2
+        ;;
+esac

@@ -1,0 +1,52 @@
+Subject: [PATCH] arm64: dts: mediatek: enable the PICO-M700 battery-backed RTC
+
+Describe the PCF85063ATL on I2C4 and make it rtc0 for boot timekeeping.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -23,6 +23,7 @@
+ 		/* Expose the CN8 SPI controller as spi0. */
+ 		spi0 = &spi1;
+ 		mmc0 = &mmc0;
++		rtc0 = &board_rtc;
+ 	};
+ 
+ 	chosen {
+@@ -184,6 +185,18 @@
+ 	pinctrl-0 = <&i2c2_pins>;
+ 	clock-frequency = <100000>;
+ 	status = "okay";
++};
++
++&i2c4 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c4_pins>;
++	clock-frequency = <400000>;
++	status = "okay";
++
++	board_rtc: rtc@51 {
++		compatible = "nxp,pcf85063a";
++		reg = <0x51>;
++	};
+ };
+ 
+ &i2c6 {
+@@ -358,6 +371,15 @@
+ 		};
+ 	};
+ 
++	i2c4_pins: i2c4-pins {
++		pins {
++			pinmux = <PINMUX_GPIO63__FUNC_B1_SCL4>,
++				 <PINMUX_GPIO64__FUNC_B1_SDA4>;
++			bias-pull-up = <MTK_PULL_SET_RSEL_011>;
++			drive-strength-microamp = <1000>;
++		};
++	};
++
+ 	i2c6_pins: i2c6-pins {
+ 		pins {
+ 			pinmux = <PINMUX_GPIO68__FUNC_B1_SDA6>,

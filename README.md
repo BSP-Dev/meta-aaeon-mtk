@@ -20,6 +20,7 @@ PATH=${PATH}:~/bin
 | -------- | ---- |
 |uCOM-M510 |  8G  |
 |uCOM-M700 |  8G  |
+|PICO-M700 |  8G  |
 
 ### Download the Recipes
 - (1)	Download Yocto BSP with kernel 6.6 (Based on MediaTek IoT Yocto version v26.0)
@@ -110,6 +111,68 @@ $ genio-flash -i rity-demo-image
     [Ref: Display Interface on Genio 510/700-EVK](https://genio.mediatek.com/doc/iot-yocto/latest/sw/yocto/app-dev/display/display-g700-evk.html#)
 
     [Ref: MediaTek Display Page](https://genio.mediatek.com/doc/iot-yocto/latest/sw/yocto/app-dev/display/display-common.html#display-page)
+
+## PICO-M700
+
+Use the PICO-M700 release manifest and the board's build template from a fresh checkout.
+
+```sh
+repo init -u https://github.com/BSP-Dev/aaeon-manifest.git -b scarthgap -m aaeon-mtk-scarthgap-v260-pico-m700.xml
+repo sync
+export TEMPLATECONF="$PWD/src/meta-aaeon-mtk/conf/templates/pico-m700"
+source src/poky/oe-init-build-env build-pico-m700
+```
+
+Set `PICO_M700_DISPLAY` in `conf/local.conf` before building. The build uses the same setting to select the device tree in the kernel FIT image and the U-Boot boot configuration.
+
+| `PICO_M700_DISPLAY` | Connections and reference panel |
+| --- | --- |
+| `hdmi-dp` (default) | HDMI and DisplayPort |
+| `lvds` | CN26 data and CN25 backlight, Innolux G156HCE-L01 |
+| `edp` | CN1, AUO G116HAN01.0 |
+
+The LVDS profile includes the reference panel's timing. The eDP profile reads timing from EDID. For a custom device tree in your own layer, set `PICO_M700_DTB` to the compiled DTB filename under `mediatek/`.
+
+For example, add this line to `build-pico-m700/conf/local.conf` for the eDP image.
+
+```bitbake
+PICO_M700_DISPLAY = "edp"
+```
+
+Build from `build-pico-m700`, then put the board in Download Mode and flash the image.
+
+```sh
+bitbake rity-bringup-image
+genio-flash -P tmp/deploy/images/pico-m700 -i rity-bringup-image
+```
+
+Configure your product's login credentials in your own Yocto layer before deploying the image. When building several display profiles, use separate build directories to keep their images distinct.
+
+## PICO-M510
+
+Sync the PICO release manifest as shown above, then run these commands from
+the checkout root to build the MT8370 image.
+
+```sh
+export TEMPLATECONF="$PWD/src/meta-aaeon-mtk/conf/templates/pico-m510"
+source src/poky/oe-init-build-env build-pico-m510
+bitbake rity-bringup-image
+```
+
+The template defaults to `PICO_M510_DISPLAY = "hdmi-dp"`. To build the LVDS
+and eDP profile, set `PICO_M510_DISPLAY = "lvds-edp"` in that build directory's
+`conf/local.conf` before building. Use separate build directories to keep the
+images for each profile. Hardware validation of both PICO-M510 profiles is
+pending.
+
+Enter Download Mode before flashing.
+
+```sh
+genio-flash -P tmp/deploy/images/pico-m510 -i rity-bringup-image
+```
+
+Configure your product's login credentials in your own Yocto layer before
+deploying the image.
 
 ## Documentations:
 

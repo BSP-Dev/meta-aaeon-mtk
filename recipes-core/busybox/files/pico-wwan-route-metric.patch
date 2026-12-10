@@ -1,0 +1,19 @@
+Subject: [PATCH] Use a separate DHCP default-route metric for PICO WWAN
+
+PICO can use eth0 while a MiniCard is connected. Keep the existing
+Ethernet metric and give WWAN its own metric so the kernel accepts
+both default routes in the main routing table.
+
+Upstream-Status: Inappropriate [PICO routing policy]
+
+--- a/50default
++++ b/50default
+@@ -58,4 +58,8 @@
+ 
+ 			metric=10
++			case "$interface" in
++				wwan*) metric=100 ;;
++			esac
++
+ 			for i in $router ; do
+                                 if [ $have_bin_ip -eq 1 ]; then

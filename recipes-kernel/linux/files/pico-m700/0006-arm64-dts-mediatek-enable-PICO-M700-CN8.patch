@@ -1,0 +1,101 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 CN8 buses
+
+Enable SPI1 with CS0 on the PICO expansion header. GPIO77 and GPIO78
+share its MOSI and MISO pins. Enable the two external I2C buses
+at 100 kHz.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -17,6 +17,8 @@
+ 	aliases {
+ 		ethernet0 = &eth;
+ 		serial0 = &uart0;
++		/* Expose the CN8 SPI controller as spi0. */
++		spi0 = &spi1;
+ 		mmc0 = &mmc0;
+ 	};
+ 
+@@ -163,6 +165,21 @@
+ };
+ 
+ &hdmi_phy {
++	status = "okay";
++};
++
++/* CN8 I2C uses the standard-mode clock rate. */
++&i2c0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c0_pins>;
++	clock-frequency = <100000>;
++	status = "okay";
++};
++
++&i2c2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c2_pins>;
++	clock-frequency = <100000>;
+ 	status = "okay";
+ };
+ 
+@@ -315,12 +332,40 @@
+ 		};
+ 	};
+ 
++	i2c0_pins: i2c0-pins {
++		pins {
++			pinmux = <PINMUX_GPIO55__FUNC_B1_SCL0>,
++				 <PINMUX_GPIO56__FUNC_B1_SDA0>;
++			bias-pull-up = <MTK_PULL_SET_RSEL_011>;
++			drive-strength-microamp = <1000>;
++		};
++	};
++
++	i2c2_pins: i2c2-pins {
++		pins {
++			pinmux = <PINMUX_GPIO59__FUNC_B1_SCL2>,
++				 <PINMUX_GPIO60__FUNC_B1_SDA2>;
++			bias-pull-up = <MTK_PULL_SET_RSEL_011>;
++			drive-strength-microamp = <1000>;
++		};
++	};
++
+ 	i2c6_pins: i2c6-pins {
+ 		pins {
+ 			pinmux = <PINMUX_GPIO68__FUNC_B1_SDA6>,
+ 				 <PINMUX_GPIO67__FUNC_B1_SCL6>;
+ 			bias-pull-up = <MTK_PULL_SET_RSEL_011>;
+ 			drive-strength-microamp = <1000>;
++		};
++	};
++
++	spi1_pins: spi1-pins {
++		pins {
++			pinmux = <PINMUX_GPIO75__FUNC_O_SPIM1_CSB>,
++				 <PINMUX_GPIO76__FUNC_O_SPIM1_CLK>,
++				 <PINMUX_GPIO77__FUNC_B0_SPIM1_MOSI>,
++				 <PINMUX_GPIO78__FUNC_B0_SPIM1_MISO>;
++			bias-disable;
+ 		};
+ 	};
+ 
+@@ -489,6 +534,18 @@
+ 	status = "okay";
+ };
+ 
++&spi1 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&spi1_pins>;
++	status = "okay";
++
++	spi@0 {
++		compatible = "mediatek,aiot-board";
++		reg = <0>;
++		spi-max-frequency = <5000000>;
++	};
++};
++
+ &uart0 {
+ 	pinctrl-0 = <&uart0_pins>;
+ 	pinctrl-names = "default";

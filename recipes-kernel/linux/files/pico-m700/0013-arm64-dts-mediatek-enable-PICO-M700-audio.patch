@@ -1,0 +1,130 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 analog and display audio
+
+Connect the MTKAIF interface to the PMIC codec for CN72 line-out
+and CN27 headset playback and capture. Use the PICO jack polarity
+and keep HDMI and DisplayPort audio available through DL10.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -96,7 +96,24 @@
+ 			no-map;
+ 			reg = <0 0x54600000 0 0x00200000>;
+ 		};
+-	};
++
++		afe_dma_mem: dma-pool@61000000 {
++			compatible = "shared-dma-pool";
++			reg = <0 0x61000000 0 0x00800000>;
++			no-map;
++		};
++	};
++};
++
++&accdet {
++	/* The CN27 detect contact opens on insertion. */
++	mediatek,eint-level-pol = <IRQ_TYPE_LEVEL_HIGH>;
++};
++
++&afe {
++	#sound-dai-cells = <0>;
++	memory-region = <&afe_dma_mem>;
++	status = "okay";
+ };
+ 
+ &disp_dpi1 {
+@@ -271,12 +288,28 @@
+ 	interrupts = <222 IRQ_TYPE_LEVEL_HIGH>;
+ };
+ 
++&mt6359codec {
++	mediatek,mic-type-0 = <1>; /* ACC */
++	mediatek,mic-type-1 = <3>; /* DCC, CN27 EAR_MIC */
++};
++
+ &mt6359keys {
+ 	mediatek,long-press-mode = <1>;
+ 	/delete-node/ home;
+ };
+ 
+ &pio {
++	mtkaif_pins: mtkaif-pins {
++		pins {
++			pinmux = <PINMUX_GPIO101__FUNC_O_AUD_CLK_MOSI>,
++				 <PINMUX_GPIO102__FUNC_O_AUD_SYNC_MOSI>,
++				 <PINMUX_GPIO103__FUNC_O_AUD_DAT_MOSI0>,
++				 <PINMUX_GPIO104__FUNC_O_AUD_DAT_MOSI1>,
++				 <PINMUX_GPIO105__FUNC_I0_AUD_DAT_MISO0>,
++				 <PINMUX_GPIO106__FUNC_I0_AUD_DAT_MISO1>;
++		};
++	};
++
+ 	dptx_pins: dptx-pins {
+ 		pins-hpd {
+ 			pinmux = <PINMUX_GPIO46__FUNC_I0_DP_TX_HPD>;
+@@ -499,6 +532,63 @@
+ 	};
+ };
+ 
++&sound {
++	compatible = "mediatek,mt8188-mt6359";
++	model = "PICO-M700 Audio";
++	mediatek,platform = <&afe>;
++	mediatek,dai-link = "DL3_FE", "UL2_FE", "DL10_FE", "DL_SRC_BE",
++			    "UL_SRC_BE", "ETDM3_OUT_BE", "DPTX_BE";
++	audio-routing =
++		"Headphone", "Headphone L",
++		"Headphone", "Headphone R",
++		"AIN1", "Headset Mic";
++
++	/* External ETDM pins are unconnected on the PICO. */
++	pinctrl-names = "default", "aud_etdm_spk_on", "aud_etdm_spk_off",
++			"aud_etdm_hp_on", "aud_etdm_hp_off",
++			"aud_mtkaif_on", "aud_mtkaif_off";
++	pinctrl-0 = <&mtkaif_pins>;
++	pinctrl-1 = <>;
++	pinctrl-2 = <>;
++	pinctrl-3 = <>;
++	pinctrl-4 = <>;
++	pinctrl-5 = <&mtkaif_pins>;
++	pinctrl-6 = <>;
++	status = "okay";
++
++	dai-link-0 {
++		link-name = "DL_SRC_BE";
++
++		codec {
++			sound-dai = <&pmic 0>, <&accdet>;
++		};
++	};
++
++	dai-link-1 {
++		link-name = "UL_SRC_BE";
++
++		codec {
++			sound-dai = <&pmic 0>;
++		};
++	};
++
++	dai-link-2 {
++		link-name = "ETDM3_OUT_BE";
++
++		codec {
++			sound-dai = <&hdmi0>;
++		};
++	};
++
++	dai-link-3 {
++		link-name = "DPTX_BE";
++
++		codec {
++			sound-dai = <&dp_tx>;
++		};
++	};
++};
++
+ &ssusb0 {
+ 	dr_mode = "host";
+ 	maximum-speed = "high-speed";
