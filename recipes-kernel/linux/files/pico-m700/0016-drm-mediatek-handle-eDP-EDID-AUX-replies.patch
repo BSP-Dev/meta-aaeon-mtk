@@ -1,0 +1,56 @@
+Subject: [PATCH] drm: mediatek: handle eDP EDID and MCCS AUX replies
+
+The PICO Android port traced an AUX timeout on the AUO G116HAN01.0
+to an I2C DEFER reply that raises the EDID completion bit without
+putting data in the FIFO. Accept the type-specific eDP completion
+bits and report the reply to the DRM helpers so they can retry.
+
+Upstream-Status: Pending
+---
+diff --git a/drivers/gpu/drm/mediatek/mtk_dp.c b/drivers/gpu/drm/mediatek/mtk_dp.c
+index 7f53b9d..74d10e1 100644
+--- a/drivers/gpu/drm/mediatek/mtk_dp.c
++++ b/drivers/gpu/drm/mediatek/mtk_dp.c
+@@ -898,6 +898,12 @@ static void mtk_dp_aux_set_length(struct mtk_dp *mtk_dp, size_t length)
+ static int mtk_dp_aux_wait_for_completion(struct mtk_dp *mtk_dp, bool is_read)
+ {
+ 	int wait_reply = MTK_DP_AUX_WAIT_REPLY_COUNT;
++	u32 complete = AUX_RX_AUX_RECV_COMPLETE_IRQ_AUX_TX_P0;
++
++	/* A panel can reply to EDID or MCCS without filling the RX FIFO. */
++	if (mtk_dp->bridge.type == DRM_MODE_CONNECTOR_eDP)
++		complete |= AUX_RX_EDID_RECV_COMPLETE_IRQ_AUX_TX_P0 |
++			    AUX_RX_MCCS_RECV_COMPLETE_IRQ_AUX_TX_P0;
+ 
+ 	while (--wait_reply) {
+ 		u32 aux_irq_status;
+@@ -913,7 +919,7 @@ static int mtk_dp_aux_wait_for_completion(struct mtk_dp *mtk_dp, bool is_read)
+ 		}
+ 
+ 		aux_irq_status = mtk_dp_read(mtk_dp, MTK_DP_AUX_P0_3640);
+-		if (aux_irq_status & AUX_RX_AUX_RECV_COMPLETE_IRQ_AUX_TX_P0)
++		if (aux_irq_status & complete)
+ 			return 0;
+ 
+ 		if (aux_irq_status & AUX_400US_TIMEOUT_IRQ_AUX_TX_P0)
+@@ -985,6 +991,9 @@ static int mtk_dp_aux_do_transfer(struct mtk_dp *mtk_dp, bool is_read, u8 cmd,
+ 	} else if (is_read) {
+ 		int read_delay;
+ 
++		if (*reply_cmd && mtk_dp->bridge.type == DRM_MODE_CONNECTOR_eDP)
++			return 0;
++
+ 		if (cmd == (DP_AUX_I2C_READ | DP_AUX_I2C_MOT) ||
+ 		    cmd == DP_AUX_I2C_READ)
+ 			read_delay = 500;
+@@ -2517,6 +2526,10 @@ static ssize_t mtk_dp_aux_transfer(struct drm_dp_aux *mtk_aux,
+ 				 "Failed to do AUX transfer: %d\n", ret);
+ 			goto err;
+ 		}
++		/* Let DRM handle a sink's DEFER or NACK reply. */
++		if (msg->reply && mtk_dp->bridge.type == DRM_MODE_CONNECTOR_eDP)
++			return accessed_bytes;
++
+ 		accessed_bytes += to_access;
+ 	} while (accessed_bytes < msg->size);
+ 

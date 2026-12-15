@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: MIT
+SUBSYSTEM=="input", KERNEL=="event[0-9]*", ATTRS{name}=="mtk-pmic-keys", ATTRS{id/bustype}=="0019", SYMLINK+="input/pico-power-button"

@@ -1,0 +1,29 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 CN12 power rail
+
+The MiniCard and M.2 E-key share the carrier's switched 3.3 V supply.
+GPIO12 drives the TPS22975 enable through an inverter. Keep the rail
+enabled to allow the EG25-G to enumerate on the carrier USB hub.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -68,6 +68,18 @@
+ 		regulator-always-on;
+ 	};
+ 
++	regulator-3v3-minicard-m2e {
++		compatible = "regulator-fixed";
++		regulator-name = "vcc_3v3_minicard_m2e";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		/* Q17 inverts GPIO12 before the TPS22975 ON pin. */
++		gpios = <&pio 12 GPIO_ACTIVE_LOW>;
++		regulator-boot-on;
++		regulator-always-on;
++		startup-delay-us = <10000>;
++	};
++
+ 	reserved-memory {
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;

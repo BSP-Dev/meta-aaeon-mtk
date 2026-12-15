@@ -1,0 +1,189 @@
+Subject: [PATCH] arm64: dts: mediatek: add a PICO-M700 LVDS DTB
+
+Describe the DSI0 to IT6122 to Innolux G156HCE-L01 path in a selectable
+board DTB. Use the Android panel timings and GPIOs with the standard
+panel, fixed-regulator and PWM backlight bindings.
+
+Upstream-Status: Inappropriate [board bring-up]
+---
+diff --git a/Documentation/devicetree/bindings/display/panel/panel-simple.yaml b/Documentation/devicetree/bindings/display/panel/panel-simple.yaml
+index 5f5b5fe..fb40ee5 100644
+--- a/Documentation/devicetree/bindings/display/panel/panel-simple.yaml
++++ b/Documentation/devicetree/bindings/display/panel/panel-simple.yaml
+@@ -359,6 +359,7 @@ properties:
+   backlight: true
+   ddc-i2c-bus: true
+   enable-gpios: true
++  panel-timing: true
+   port: true
+   power-supply: true
+   no-hpd: true
+diff --git a/arch/arm64/boot/dts/mediatek/Makefile b/arch/arm64/boot/dts/mediatek/Makefile
+index 85655f9..80445cc 100644
+--- a/arch/arm64/boot/dts/mediatek/Makefile
++++ b/arch/arm64/boot/dts/mediatek/Makefile
+@@ -59,6 +59,7 @@ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8367-genio-360p-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8370-genio-510-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8395-genio-1200-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8390-aaeon-pico.dtb
++dtb-$(CONFIG_ARCH_MEDIATEK) += mt8390-aaeon-pico-lvds.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8390-genio-700-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8391-genio-720-evk.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8516-pumpkin.dtb
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-lvds.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-lvds.dts
+new file mode 100644
+index 0000000..4fa2e91
+--- /dev/null
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-lvds.dts
+@@ -0,0 +1,133 @@
++// SPDX-License-Identifier: (GPL-2.0 OR MIT)
++
++#include "mt8390-aaeon-pico.dts"
++
++/ {
++	model = "AAEON PICO8390 LVDS";
++
++	panel-lvds {
++		compatible = "innolux,g156hce-l01";
++		power-supply = <&lvds_vdd>;
++		backlight = <&lvds_backlight>;
++
++		/* Android PICO-M700 G156HCE-L01 mode (141.86 MHz, 2130 x 1110). */
++		panel-timing {
++			clock-frequency = <141860000>;
++			hactive = <1920>;
++			vactive = <1080>;
++			hfront-porch = <48>;
++			hback-porch = <130>;
++			hsync-len = <32>;
++			vfront-porch = <8>;
++			vback-porch = <18>;
++			vsync-len = <4>;
++		};
++
++		port {
++			lvds_panel_in: endpoint {
++				remote-endpoint = <&it6122_lvds_out>;
++			};
++		};
++	};
++
++	lvds_backlight: backlight-lvds {
++		compatible = "pwm-backlight";
++		pwms = <&disp_pwm0 0 500000>;
++		enable-gpios = <&pio 8 GPIO_ACTIVE_HIGH>;
++		brightness-levels = <0 16 32 64 96 128 160 192 224 255>;
++		default-brightness-level = <9>;
++		post-pwm-on-delay-ms = <5>;
++		pwm-off-delay-ms = <5>;
++	};
++
++	lvds_vdd: regulator-lvds {
++		compatible = "regulator-fixed";
++		regulator-name = "vdd_lvds";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpio = <&pio 15 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++};
++
++&disp_pwm0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lvds_pwm_pins>;
++	status = "okay";
++};
++
++&dsi0 {
++	status = "okay";
++
++	port {
++		dsi0_out: endpoint {
++			remote-endpoint = <&it6122_dsi_in>;
++		};
++	};
++};
++
++&i2c5 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lvds_i2c5_pins>;
++	clock-frequency = <400000>;
++	status = "okay";
++
++	bridge@6c {
++		compatible = "ite,it6122";
++		reg = <0x6c>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&it6122_standby_pins>;
++		reset-gpios = <&pio 1 GPIO_ACTIVE_LOW>;
++		power-supply = <&lvds_vdd>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				it6122_dsi_in: endpoint {
++					data-lanes = <1 2 3 4>;
++					remote-endpoint = <&dsi0_out>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				it6122_lvds_out: endpoint {
++					remote-endpoint = <&lvds_panel_in>;
++				};
++			};
++		};
++	};
++};
++
++&mipi_tx0 {
++	status = "okay";
++};
++
++&pio {
++	it6122_standby_pins: it6122-standby-pins {
++		pins-standby {
++			/* STDBY is low in normal operation. */
++			pinmux = <PINMUX_GPIO11__FUNC_B_GPIO11>;
++			output-low;
++		};
++	};
++
++	lvds_i2c5_pins: lvds-i2c5-pins {
++		pins-bus {
++			pinmux = <PINMUX_GPIO66__FUNC_B1_SDA5>,
++				 <PINMUX_GPIO65__FUNC_B1_SCL5>;
++			bias-pull-up = <MTK_PULL_SET_RSEL_011>;
++		};
++	};
++
++	lvds_pwm_pins: lvds-pwm-pins {
++		pins-pwm {
++			pinmux = <PINMUX_GPIO29__FUNC_O_DISP_PWM0>;
++		};
++	};
++};
+diff --git a/drivers/gpu/drm/panel/panel-simple.c b/drivers/gpu/drm/panel/panel-simple.c
+index 8a94eee..7ba346e 100644
+--- a/drivers/gpu/drm/panel/panel-simple.c
++++ b/drivers/gpu/drm/panel/panel-simple.c
+@@ -2417,9 +2417,10 @@ static const struct panel_desc innolux_g121x1_l03 = {
+ static const struct display_timing innolux_g156hce_l01_timings = {
+ 	.pixelclock = { 120000000, 141860000, 150000000 },
+ 	.hactive = { 1920, 1920, 1920 },
+-	.hfront_porch = { 80, 90, 100 },
+-	.hback_porch = { 80, 90, 100 },
+-	.hsync_len = { 20, 30, 30 },
++	/* The panel uses DE. Accept the PICO sync split within 210 blank pixels. */
++	.hfront_porch = { 48, 90, 100 },
++	.hback_porch = { 80, 90, 130 },
++	.hsync_len = { 20, 30, 32 },
+ 	.vactive = { 1080, 1080, 1080 },
+ 	.vfront_porch = { 3, 10, 20 },
+ 	.vback_porch = { 3, 10, 20 },

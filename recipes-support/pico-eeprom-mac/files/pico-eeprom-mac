@@ -1,0 +1,47 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+
+[ "$1" = start ] || exit 0
+
+# The PICO Android BSP stores the six-byte Ethernet MAC at offset 0x56.
+# Prefer AT24 sysfs. A combined I2C transfer reads the same bytes when
+# AT24 has not bound. The write phase only sets the EEPROM read pointer.
+eeprom=/sys/bus/i2c/devices/6-0057/eeprom
+if [ -r "$eeprom" ]; then
+    mac_bytes=$(od -An -v -tx1 -j86 -N6 "$eeprom")
+else
+    mac_bytes=$(i2ctransfer -y 6 w1@0x57 0x56 r6)
+fi
+if [ "$?" -ne 0 ]; then
+    echo "pico-eeprom-mac: EEPROM read failed, keeping the kernel MAC" >&2
+    exit 0
+fi
+
+mac=$(printf '%s\n' "$mac_bytes" | awk '
+    {
+        for (i = 1; i <= NF; i++) {
+            sub(/^0x/, "", $i)
+            if ($i !~ /^[0-9a-f][0-9a-f]$/) exit 1
+            bytes[++count] = $i
+        }
+    }
+    END {
+        if (count != 6 || bytes[1] !~ /^[0-9a-f][02468ace]$/) exit 1
+        address = bytes[1]
+        for (i = 2; i <= count; i++) address = address ":" bytes[i]
+        if (address == "00:00:00:00:00:00") exit 1
+        print address
+    }
+') || {
+    echo "pico-eeprom-mac: EEPROM MAC invalid, keeping the kernel MAC" >&2
+    exit 0
+}
+
+# Select the onboard GMAC even if udev gives it a predictable name.
+for netdev in /sys/bus/platform/devices/11021000.ethernet/net/*; do
+    [ -r "$netdev/address" ] || continue
+    [ "$(cat "$netdev/address")" = "$mac" ] && exit 0
+    ip link set dev "${netdev##*/}" address "$mac"
+    exit $?
+done
+echo "pico-eeprom-mac: onboard Ethernet interface unavailable" >&2

@@ -1,0 +1,253 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 Ethernet and USB hosts
+
+Use the RTL8211F wiring and describe the baseboard AT24 EEPROM.
+The board init script handles the optional per-unit MAC.
+Use the three fixed host ports and the PICO VBUS supplies. The carrier
+leaves the EVK hub reset and enable GPIOs available for other functions.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -8,12 +8,14 @@
+ 
+ #include "mt8188.dtsi"
+ #include "mt6359.dtsi"
++#include <dt-bindings/gpio/gpio.h>
+ 
+ / {
+ 	model = "AAEON PICO8390";
+ 	compatible = "aaeon,pico8390", "mediatek,mt8390", "mediatek,mt8188";
+ 
+ 	aliases {
++		ethernet0 = &eth;
+ 		serial0 = &uart0;
+ 		mmc0 = &mmc0;
+ 	};
+@@ -34,6 +36,34 @@
+ 		reg = <0 0x40000000 0x2 0x00000000>;
+ 	};
+ 
++	usb_p0_vbus: regulator-usb-p0-vbus {
++		compatible = "regulator-fixed";
++		regulator-name = "usb_p0_vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		gpio = <&pio 84 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
++	usb_p1_vbus: regulator-usb-p1-vbus {
++		compatible = "regulator-fixed";
++		regulator-name = "usb_p1_vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		/* EN_USB also enables the downstream USB 2.0 VBUS switches. */
++		gpio = <&pio 14 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-always-on;
++	};
++
++	usb_p2_vbus: regulator-usb-p2-vbus {
++		compatible = "regulator-fixed";
++		regulator-name = "usb_p2_vbus";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		regulator-always-on;
++	};
++
+ 	reserved-memory {
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;
+@@ -48,6 +78,41 @@
+ 			no-map;
+ 			reg = <0 0x54600000 0 0x00200000>;
+ 		};
++	};
++};
++
++&eth {
++	phy-mode = "rgmii-rxid";
++	phy-handle = <&ethernet_phy0>;
++	snps,reset-gpio = <&pio 147 GPIO_ACTIVE_HIGH>;
++	snps,reset-delay-us = <0 10000 10000>;
++	mediatek,tx-delay-ps = <2030>;
++	pinctrl-names = "default", "sleep";
++	pinctrl-0 = <&eth_default_pins>;
++	pinctrl-1 = <&eth_sleep_pins>;
++	status = "okay";
++
++	mdio {
++		compatible = "snps,dwmac-mdio";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		ethernet_phy0: ethernet-phy@1 {
++			compatible = "ethernet-phy-id001c.c916";
++			reg = <0x1>;
++		};
++	};
++};
++
++&i2c6 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c6_pins>;
++	clock-frequency = <400000>;
++	status = "okay";
++
++	eeprom@57 {
++		compatible = "atmel,24c02";
++		reg = <0x57>;
++		pagesize = <8>;
+ 	};
+ };
+ 
+@@ -111,6 +176,84 @@
+ };
+ 
+ &pio {
++	eth_default_pins: eth-default-pins {
++		pins-cc {
++			pinmux = <PINMUX_GPIO139__FUNC_B0_GBE_TXC>,
++				 <PINMUX_GPIO140__FUNC_I0_GBE_RXC>,
++				 <PINMUX_GPIO141__FUNC_I0_GBE_RXDV>,
++				 <PINMUX_GPIO142__FUNC_O_GBE_TXEN>;
++			drive-strength = <MTK_DRIVE_8mA>;
++		};
++
++		pins-mdio {
++			pinmux = <PINMUX_GPIO143__FUNC_O_GBE_MDC>,
++				 <PINMUX_GPIO144__FUNC_B1_GBE_MDIO>;
++			drive-strength = <MTK_DRIVE_8mA>;
++			input-enable;
++		};
++
++		pins-power {
++			pinmux = <PINMUX_GPIO145__FUNC_B_GPIO145>,
++				 <PINMUX_GPIO146__FUNC_B_GPIO146>;
++			output-high;
++		};
++
++		pins-rxd {
++			pinmux = <PINMUX_GPIO135__FUNC_I0_GBE_RXD3>,
++				 <PINMUX_GPIO136__FUNC_I0_GBE_RXD2>,
++				 <PINMUX_GPIO137__FUNC_I0_GBE_RXD1>,
++				 <PINMUX_GPIO138__FUNC_I0_GBE_RXD0>;
++			drive-strength = <MTK_DRIVE_8mA>;
++		};
++
++		pins-txd {
++			pinmux = <PINMUX_GPIO131__FUNC_O_GBE_TXD3>,
++				 <PINMUX_GPIO132__FUNC_O_GBE_TXD2>,
++				 <PINMUX_GPIO133__FUNC_O_GBE_TXD1>,
++				 <PINMUX_GPIO134__FUNC_O_GBE_TXD0>;
++			drive-strength = <MTK_DRIVE_8mA>;
++		};
++	};
++
++	eth_sleep_pins: eth-sleep-pins {
++		pins-cc {
++			pinmux = <PINMUX_GPIO139__FUNC_B_GPIO139>,
++				 <PINMUX_GPIO140__FUNC_B_GPIO140>,
++				 <PINMUX_GPIO141__FUNC_B_GPIO141>,
++				 <PINMUX_GPIO142__FUNC_B_GPIO142>;
++		};
++
++		pins-mdio {
++			pinmux = <PINMUX_GPIO143__FUNC_B_GPIO143>,
++				 <PINMUX_GPIO144__FUNC_B_GPIO144>;
++			input-disable;
++			bias-disable;
++		};
++
++		pins-rxd {
++			pinmux = <PINMUX_GPIO135__FUNC_B_GPIO135>,
++				 <PINMUX_GPIO136__FUNC_B_GPIO136>,
++				 <PINMUX_GPIO137__FUNC_B_GPIO137>,
++				 <PINMUX_GPIO138__FUNC_B_GPIO138>;
++		};
++
++		pins-txd {
++			pinmux = <PINMUX_GPIO131__FUNC_B_GPIO131>,
++				 <PINMUX_GPIO132__FUNC_B_GPIO132>,
++				 <PINMUX_GPIO133__FUNC_B_GPIO133>,
++				 <PINMUX_GPIO134__FUNC_B_GPIO134>;
++		};
++	};
++
++	i2c6_pins: i2c6-pins {
++		pins {
++			pinmux = <PINMUX_GPIO68__FUNC_B1_SDA6>,
++				 <PINMUX_GPIO67__FUNC_B1_SCL6>;
++			bias-pull-up = <MTK_PULL_SET_RSEL_011>;
++			drive-strength-microamp = <1000>;
++		};
++	};
++
+ 	mmc0_default_pins: mmc0-default-pins {
+ 		pins-clk {
+ 			pinmux = <PINMUX_GPIO157__FUNC_B1_MSDC0_CLK>;
+@@ -184,6 +327,64 @@
+ 	};
+ };
+ 
++&ssusb0 {
++	dr_mode = "host";
++	maximum-speed = "high-speed";
++	vbus-supply = <&usb_p0_vbus>;
++	vusb33-supply = <&mt6359_vusb_ldo_reg>;
++	status = "okay";
++};
++
++&xhci0 {
++	vbus-supply = <&usb_p0_vbus>;
++	vusb33-supply = <&mt6359_vusb_ldo_reg>;
++	status = "okay";
++};
++
++&ssusb1 {
++	dr_mode = "host";
++	vbus-supply = <&usb_p1_vbus>;
++	vusb33-supply = <&mt6359_vusb_ldo_reg>;
++	status = "okay";
++};
++
++&xhci1 {
++	vbus-supply = <&usb_p1_vbus>;
++	vusb33-supply = <&mt6359_vusb_ldo_reg>;
++	status = "okay";
++};
++
++&ssusb2 {
++	dr_mode = "host";
++	maximum-speed = "high-speed";
++	vbus-supply = <&usb_p2_vbus>;
++	vusb33-supply = <&mt6359_vusb_ldo_reg>;
++	status = "okay";
++};
++
++&xhci2 {
++	vbus-supply = <&usb_p2_vbus>;
++	vusb33-supply = <&mt6359_vusb_ldo_reg>;
++	usb2-lpm-disable;
++	status = "okay";
++};
++
++&u3phy0 {
++	status = "okay";
++};
++
++&u3phy1 {
++	status = "okay";
++};
++
++&u3phy2 {
++	status = "okay";
++};
++
++&u3port1 {
++	status = "okay";
++};
++
+ &uart0 {
+ 	pinctrl-0 = <&uart0_pins>;
+ 	pinctrl-names = "default";

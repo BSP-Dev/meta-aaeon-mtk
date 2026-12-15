@@ -1,0 +1,69 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 CN71 RS-232
+
+Enable the two UARTs wired to the CN71 RS-232 transceivers. Match the
+Android board pinmux and keep UART1 in PIO mode.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -17,6 +17,8 @@
+ 	aliases {
+ 		ethernet0 = &eth;
+ 		serial0 = &uart0;
++		serial1 = &uart1;
++		serial2 = &uart2;
+ 		/* Expose the CN8 SPI controller as spi0. */
+ 		spi0 = &spi1;
+ 		mmc0 = &mmc0;
+@@ -459,6 +461,26 @@
+ 			bias-pull-up;
+ 		};
+ 	};
++
++	uart1_pins: uart1-pins {
++		pins {
++			pinmux = <PINMUX_GPIO33__FUNC_O_UTXD1>,
++				 <PINMUX_GPIO34__FUNC_I1_URXD1>,
++				 <PINMUX_GPIO88__FUNC_O_URTS1>,
++				 <PINMUX_GPIO89__FUNC_I1_UCTS1>;
++			bias-pull-up;
++		};
++	};
++
++	uart2_pins: uart2-pins {
++		pins {
++			pinmux = <PINMUX_GPIO35__FUNC_O_UTXD2>,
++				 <PINMUX_GPIO36__FUNC_I1_URXD2>,
++				 <PINMUX_GPIO86__FUNC_O_URTS2>,
++				 <PINMUX_GPIO87__FUNC_I1_UCTS2>;
++			bias-pull-up;
++		};
++	};
+ };
+ 
+ &ssusb0 {
+@@ -537,6 +559,23 @@
+ 	status = "okay";
+ };
+ 
++&uart1 {
++	/* Use PIO on UART1 to match the verified Android CN71 setup. */
++	/delete-property/ dmas;
++	/delete-property/ dma-names;
++	pinctrl-0 = <&uart1_pins>;
++	pinctrl-names = "default";
++	uart-has-rtscts;
++	status = "okay";
++};
++
++&uart2 {
++	pinctrl-0 = <&uart2_pins>;
++	pinctrl-names = "default";
++	uart-has-rtscts;
++	status = "okay";
++};
++
+ &watchdog {
+ 	/delete-property/ mediatek,disable-extrst;
+ };

@@ -1,0 +1,70 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PICO-M700 DisplayPort video
+
+Connect the MT8188 DP_INTF1 output to the four-lane native DisplayPort
+transmitter wired to CON1. Mux GPIO46 to the transmitter's HPD input.
+Use the transmitter's native HPD reporting for this connector.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -85,6 +85,45 @@
+ 	status = "okay";
+ };
+ 
++&dp_intf1 {
++	status = "okay";
++
++	ports {
++		port {
++			dp_intf1_out: endpoint {
++				remote-endpoint = <&dptx_in>;
++			};
++		};
++	};
++};
++
++&dp_tx {
++	pinctrl-names = "default";
++	pinctrl-0 = <&dptx_pins>;
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		port@0 {
++			reg = <0>;
++
++			dptx_in: endpoint {
++				remote-endpoint = <&dp_intf1_out>;
++			};
++		};
++
++		port@1 {
++			reg = <1>;
++
++			endpoint {
++				data-lanes = <0 1 2 3>;
++			};
++		};
++	};
++};
++
+ &eth {
+ 	phy-mode = "rgmii-rxid";
+ 	phy-handle = <&ethernet_phy0>;
+@@ -188,6 +227,13 @@
+ };
+ 
+ &pio {
++	dptx_pins: dptx-pins {
++		pins-hpd {
++			pinmux = <PINMUX_GPIO46__FUNC_I0_DP_TX_HPD>;
++			bias-pull-up;
++		};
++	};
++
+ 	eth_default_pins: eth-default-pins {
+ 		pins-cc {
+ 			pinmux = <PINMUX_GPIO139__FUNC_B0_GBE_TXC>,

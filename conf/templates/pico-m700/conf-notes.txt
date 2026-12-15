@@ -1,0 +1,5 @@
+Run this command to build the PICO-M700 customer image.
+
+    bitbake rity-bringup-image
+
+Choose hdmi-dp, lvds, or edp with PICO_M700_DISPLAY in conf/local.conf.

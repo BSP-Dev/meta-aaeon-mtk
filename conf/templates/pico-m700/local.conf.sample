@@ -1,0 +1,13 @@
+# AAEON PICO-M700 with MediaTek IoT Yocto v26.0.
+MACHINE ??= "pico-m700"
+DISTRO ?= "rity-bringup"
+NDA_BUILD ?= "0"
+
+# Choose hdmi-dp, lvds, or edp before building the image.
+PICO_M700_DISPLAY ?= "hdmi-dp"
+
+PACKAGE_CLASSES ?= "package_ipk"
+LICENSE_FLAGS_ACCEPTED ?= "commercial commercial_libav commercial_x264"
+SKIP_META_SECURITY_SANITY_CHECK = "1"
+IMAGE_ROOTFS_EXTRA_SPACE = "200000"
+CONF_VERSION = "2"

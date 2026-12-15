@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+
+daemon=/usr/sbin/pico-power-button
+pidfile=/run/pico-power-button.pid
+
+case "$1" in
+    start)
+        start-stop-daemon --start --quiet --oknodo --background --make-pidfile \
+            --pidfile "$pidfile" --exec "$daemon"
+        ;;
+    stop)
+        start-stop-daemon --stop --quiet --oknodo --pidfile "$pidfile" --exec "$daemon" &&
+            rm -f "$pidfile"
+        ;;
+    restart)
+        "$0" stop && "$0" start
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart}" >&2
+        exit 2
+        ;;
+esac

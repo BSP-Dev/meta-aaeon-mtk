@@ -1,0 +1,23 @@
+Subject: [PATCH] arm64: dts: mediatek: configure the PICO-M700 power key
+
+CN5 connects the power button to the PMIC PWRKEY input. Use the existing
+PMIC keys node with a single power key and enable its long-press reset.
+The CN5 reset button directly drives the board's hardware reset circuit.
+
+Upstream-Status: Inappropriate [board bring-up]
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -258,6 +258,11 @@
+ 	interrupts = <222 IRQ_TYPE_LEVEL_HIGH>;
+ };
+ 
++&mt6359keys {
++	mediatek,long-press-mode = <1>;
++	/delete-node/ home;
++};
++
+ &pio {
+ 	dptx_pins: dptx-pins {
+ 		pins-hpd {
