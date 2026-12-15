@@ -114,10 +114,10 @@ $ genio-flash -i rity-demo-image
 
 ## PICO-M700
 
-Use the PICO-M700 release manifest and the board's build template from a fresh checkout.
+Use the shared MediaTek IoT Yocto v26.0 manifest and the PICO-M700 build template from a fresh checkout.
 
 ```sh
-repo init -u https://github.com/BSP-Dev/aaeon-manifest.git -b scarthgap -m aaeon-mtk-scarthgap-v260-pico-m700.xml
+repo init -u https://github.com/BSP-Dev/aaeon-manifest.git -b scarthgap -m aaeon-mtk-scarthgap-v260.xml
 repo sync
 export TEMPLATECONF="$PWD/src/meta-aaeon-mtk/conf/templates/pico-m700"
 source src/poky/oe-init-build-env build-pico-m700
@@ -150,7 +150,7 @@ Configure your product's login credentials in your own Yocto layer before deploy
 
 ## PICO-M510
 
-Sync the PICO release manifest as shown above, then run these commands from
+Sync the shared v26.0 manifest as shown above, then run these commands from
 the checkout root to build the MT8370 image.
 
 ```sh
