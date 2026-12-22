@@ -163,8 +163,7 @@ bitbake rity-bringup-image
 The template defaults to `PICO_M510_DISPLAY = "hdmi-dp"`. To build the LVDS
 and eDP profile, set `PICO_M510_DISPLAY = "lvds-edp"` in that build directory's
 `conf/local.conf` before building. Use separate build directories to keep the
-images for each profile. Hardware validation of both PICO-M510 profiles is
-pending.
+images for each profile.
 
 Enter Download Mode before flashing.
 
