@@ -106,3 +106,5 @@ SRC_URI:append:aaeon-pico = " file://pico.cfg \
     file://0016-drm-mediatek-handle-eDP-EDID-AUX-replies.patch"
 
 SRC_URI:append:pico-m700 = " file://0018-arm64-dts-mediatek-reserve-PICO-M700-DP-path.patch"
+
+SRC_URI:append:pico-m700 = " file://0019-net-phy-realtek-configure-PICO-M700-RJ45-LEDs.patch"
