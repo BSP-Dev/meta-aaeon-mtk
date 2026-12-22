@@ -15,3 +15,9 @@ INITSCRIPT_PARAMS = "start 42 S ."
 do_install() {
     install -D -m 0755 ${WORKDIR}/pico-eeprom-mac ${D}${sysconfdir}/init.d/pico-eeprom-mac
 }
+
+# PICO-M700 uses the board utility for the same MAC checks at boot and at runtime.
+RDEPENDS:${PN}:append:pico-m700 = " eeprom-tool"
+do_install:append:pico-m700() {
+    sed -i 's|@BINDIR@|${bindir}|g' ${D}${sysconfdir}/init.d/pico-eeprom-mac
+}

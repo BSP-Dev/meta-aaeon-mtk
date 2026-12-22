@@ -1,0 +1,39 @@
+Subject: [PATCH] arm64: dts: mediatek: enable PCIe for PICO-M700 M.2 Key E
+
+Enable the PCIe host and PHY for the MT7921 on the M.2 Key E
+connector. Use the Genio 700 EVK and PICO-M700 Android pinmux for
+WAKE#, PERST# and CLKREQ#. The existing fixed regulator powers the M.2 socket
+and CN12.
+
+Upstream-Status: Inappropriate [board-specific]
+
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -298,7 +298,27 @@
+ 	/delete-node/ home;
+ };
+ 
++&pcie {
++	/* M.2 Key E shares the GPIO12-controlled 3.3 V rail with CN12. */
++	pinctrl-names = "default";
++	pinctrl-0 = <&pcie_pins_default>;
++	status = "okay";
++};
++
++&pciephy {
++	status = "okay";
++};
++
+ &pio {
++	pcie_pins_default: pcie-default {
++		pins {
++			pinmux = <PINMUX_GPIO47__FUNC_I1_WAKEN>,
++				 <PINMUX_GPIO48__FUNC_O_PERSTN>,
++				 <PINMUX_GPIO49__FUNC_B1_CLKREQN>;
++			bias-pull-up;
++		};
++	};
++
+ 	mtkaif_pins: mtkaif-pins {
+ 		pins {
+ 			pinmux = <PINMUX_GPIO101__FUNC_O_AUD_CLK_MOSI>,
