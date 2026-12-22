@@ -21,6 +21,7 @@ PATH=${PATH}:~/bin
 |uCOM-M510 |  8G  |
 |uCOM-M700 |  8G  |
 |PICO-M700 |  8G  |
+|PICO-M510 |  8G  |
 
 ### Download the Recipes
 - (1)	Download Yocto BSP with kernel 6.6 (Based on MediaTek IoT Yocto version v26.0)
@@ -179,3 +180,17 @@ deploying the image.
 * [MTK BSP documentation](https://mediatek.gitlab.io/aiot/rity/meta-mediatek-bsp)
 * [RITY documentation](https://mediatek.gitlab.io/aiot/rity/meta-rity)
 * [AIoT tools documentation](https://mediatek.gitlab.io/aiot/bsp/aiot-tools)
+
+## Shared PICO-M510 and PICO-M700 features
+
+The customer images include MT7921 Wi-Fi and Bluetooth support, `iw`,
+BlueZ, `pciutils`, `libqmi`, and the ALSA tools `aplay`, `arecord`,
+`amixer` and `speaker-test`. NetworkManager manages `wlan0`. The board
+DHCP script still handles `eth0`.
+
+Both boards use the [EEPROM utility](recipes-support/eeprom-tool/README.md)
+to apply the Ethernet MAC at boot. The RTL8211F activity LED is yellow.
+The speed LED is orange at 1 Gbit/s, green at 100 Mbit/s and off at 10 Mbit/s.
+
+Only the `hdmi-dp` profiles reserve the external display path for DP so
+that HDMI can connect first.

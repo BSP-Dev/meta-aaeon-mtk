@@ -1,4 +1,4 @@
-# PICO-M700 EEPROM utility
+# PICO-M510 and PICO-M700 EEPROM utility
 
 The customer image installs `/usr/bin/eeprom_tool` as a dependency of
 `pico-eeprom-mac`. It accesses the baseboard 24C02 on I²C bus 6 at 0x57.

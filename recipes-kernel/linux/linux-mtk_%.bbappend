@@ -91,7 +91,6 @@ SRC_URI:append:pico-m700 = " file://0010-arm64-dts-mediatek-enable-PICO-M700-CN2
     file://0012-arm64-dts-mediatek-enable-PICO-M700-RTC.patch \
     file://0013-arm64-dts-mediatek-enable-PICO-M700-audio.patch \
     file://0009-arm64-dts-mediatek-enable-PICO-M700-M2E-PCIe.patch \
-    file://pico-m700-wireless.cfg \
     file://0015-arm64-dts-mediatek-add-PICO-M700-LVDS.patch \
     file://0017-arm64-dts-mediatek-add-PICO-M700-eDP.patch"
 
@@ -107,4 +106,4 @@ SRC_URI:append:aaeon-pico = " file://pico.cfg \
 
 SRC_URI:append:pico-m700 = " file://0018-arm64-dts-mediatek-reserve-PICO-M700-DP-path.patch"
 
-SRC_URI:append:pico-m700 = " file://0019-net-phy-realtek-configure-PICO-M700-RJ45-LEDs.patch"
+SRC_URI:append:aaeon-pico = " file://0019-net-phy-realtek-configure-PICO-RJ45-LEDs.patch"

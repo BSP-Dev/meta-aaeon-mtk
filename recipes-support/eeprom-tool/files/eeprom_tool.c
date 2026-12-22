@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// PICO-M700 baseboard layout shared with the Android EEPROM tool.
+// PICO baseboard layout shared with the Android EEPROM tool.
 #include "at24.h"
 #include <ctype.h>
 #include <err.h>
@@ -70,7 +70,7 @@ static const struct option options[] = {
 
 static void usage(void)
 {
-    puts("PICO-M700 eeprom_tool [options]\n"
+    puts("PICO eeprom_tool [options]\n"
          "Fields: omit VALUE to read, supply VALUE to write (-s VALUE or --sn=VALUE).\n"
          "  -n name (32 bytes)  -m manufacturer (32)  -s serial (16)  -u uptime (8)\n"
          "  -r HW revision (2)  -e SW version (2)  -g HW config / -c SW config (uint32)\n"
