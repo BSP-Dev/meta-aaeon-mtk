@@ -1,0 +1,43 @@
+Subject: [PATCH] arm64: dts: mediatek: reserve the second pipe for PICO-M700 DP
+
+DP_INTF1 is only reachable from the external display path on MT8188.
+If Weston starts without a display, an HDMI hotplug can consume that
+path before DP connects. Limit HDMI to the main path for the HDMI + DP
+board. Leave the panel variants free to use their original routing.
+
+Upstream-Status: Inappropriate [PICO-M700 display routing]
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico.dts
+@@ -117,6 +117,8 @@
+ };
+ 
+ &disp_dpi1 {
++	/* DP_INTF1 needs the external pipe even when HDMI connects first. */
++	mediatek,indicated-display-path = <0>;
+ 	status = "okay";
+ };
+ 
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-edp.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-edp.dts
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-edp.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-edp.dts
+@@ -111,3 +111,7 @@
+ 		};
+ 	};
+ };
++
++&disp_dpi1 {
++	/delete-property/ mediatek,indicated-display-path;
++};
+diff --git a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-lvds.dts b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-lvds.dts
+--- a/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-lvds.dts
++++ b/arch/arm64/boot/dts/mediatek/mt8390-aaeon-pico-lvds.dts
+@@ -131,3 +131,7 @@
+ 		};
+ 	};
+ };
++
++&disp_dpi1 {
++	/delete-property/ mediatek,indicated-display-path;
++};

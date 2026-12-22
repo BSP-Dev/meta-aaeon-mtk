@@ -734,12 +734,14 @@ diff --git a/arch/arm64/boot/dts/mediatek/mt8370-aaeon-pico-hdmi-dp.dts b/arch/a
 new file mode 100644
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt8370-aaeon-pico-hdmi-dp.dts
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,78 @@
 +// SPDX-License-Identifier: (GPL-2.0 OR MIT)
 +
 +#include "mt8370-aaeon-pico.dtsi"
 +
 +&disp_dpi1 {
++	/* Keep the external path available for DP_INTF1 when HDMI connects first. */
++	mediatek,indicated-display-path = <0>;
 +	status = "okay";
 +};
 +
